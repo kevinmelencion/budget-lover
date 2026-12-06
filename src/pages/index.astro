@@ -1,16 +1,37 @@
 ---
 import sql from '../lib/db.js';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// Read optional query parameters for filtering
+const rawType = Astro.url.searchParams.get('type') || 'ALL';
+const rawCategory = Astro.url.searchParams.get('category') || 'ALL';
+const rawMonth = Astro.url.searchParams.get('month') || 'ALL';
+
+const typeFilter = rawType === 'INCOME' || rawType === 'EXPENSE' ? rawType : 'ALL';
+const categoryFilter = UUID_REGEX.test(rawCategory.trim()) ? rawCategory.trim() : 'ALL';
+const monthFilter = MONTH_REGEX.test(rawMonth.trim()) ? rawMonth.trim() : 'ALL';
+
+const hasTypeFilter = typeFilter !== 'ALL';
+const hasCategoryFilter = categoryFilter !== 'ALL';
+const hasMonthFilter = monthFilter !== 'ALL';
+const hasActiveFilters = hasTypeFilter || hasCategoryFilter || hasMonthFilter;
+
 // Query all categories sorted by name
 const categories = await sql`
   SELECT * FROM categories ORDER BY name ASC
 `;
 
-// Query transactions joined with categories sorted by date and creation time
+// Query transactions joined with categories, dynamically filtered
 const transactions = await sql`
   SELECT t.*, c.name AS category_name, c.icon AS category_icon 
   FROM transactions t 
   LEFT JOIN categories c ON t.category_id = c.id 
+  WHERE 1=1
+  ${hasTypeFilter ? sql`AND t.type = ${typeFilter}::transaction_type` : sql``}
+  ${hasCategoryFilter ? sql`AND t.category_id = ${categoryFilter}::uuid` : sql``}
+  ${hasMonthFilter ? sql`AND TO_CHAR(t.transaction_date, 'YYYY-MM') = ${monthFilter}` : sql``}
   ORDER BY t.transaction_date DESC, t.created_at DESC
 `;
 
@@ -90,35 +111,50 @@ const todayDateString = new Date().toISOString().split('T')[0];
         <section class="summary-cards" aria-label="Financial Summary">
           <div class="card summary-card income-card">
             <div class="card-header">
-              <span class="card-label">Total Income</span>
+              <span class="card-label">
+                Total Income
+                {hasActiveFilters && <span class="filter-active-badge">Filtered</span>}
+              </span>
               <span class="card-icon income-icon" aria-hidden="true">↑</span>
             </div>
             <div class="card-value income-value">
               +{formatCurrency(totalIncomeCents)}
             </div>
-            <span class="card-footnote">All recorded income</span>
+            <span class="card-footnote">
+              {hasActiveFilters ? 'Matching current filters' : 'All recorded income'}
+            </span>
           </div>
 
           <div class="card summary-card expense-card">
             <div class="card-header">
-              <span class="card-label">Total Expenses</span>
+              <span class="card-label">
+                Total Expenses
+                {hasActiveFilters && <span class="filter-active-badge">Filtered</span>}
+              </span>
               <span class="card-icon expense-icon" aria-hidden="true">↓</span>
             </div>
             <div class="card-value expense-value">
               -{formatCurrency(totalExpenseCents)}
             </div>
-            <span class="card-footnote">All recorded expenses</span>
+            <span class="card-footnote">
+              {hasActiveFilters ? 'Matching current filters' : 'All recorded expenses'}
+            </span>
           </div>
 
           <div class="card summary-card balance-card">
             <div class="card-header">
-              <span class="card-label">Net Balance</span>
+              <span class="card-label">
+                Net Balance
+                {hasActiveFilters && <span class="filter-active-badge">Filtered</span>}
+              </span>
               <span class="card-icon balance-icon" aria-hidden="true">⚖</span>
             </div>
             <div class={`card-value ${netBalanceCents >= 0 ? 'balance-positive' : 'balance-negative'}`}>
               {formatCurrency(netBalanceCents)}
             </div>
-            <span class="card-footnote">Current net standing</span>
+            <span class="card-footnote">
+              {hasActiveFilters ? 'Net for filtered period' : 'Current net standing'}
+            </span>
           </div>
         </section>
 
@@ -249,15 +285,94 @@ const todayDateString = new Date().toISOString().split('T')[0];
           <div class="section-header">
             <div class="section-title-wrapper">
               <h2 class="section-title">Recent Transactions</h2>
-              <span class="count-badge">{transactions.length} total</span>
+              <span class="count-badge">
+                {transactions.length} {hasActiveFilters ? 'matching' : 'total'}
+              </span>
             </div>
+            {hasActiveFilters && (
+              <a href="/" class="reset-filters-link">
+                Reset Filters
+              </a>
+            )}
           </div>
+
+          <!-- Filter Bar -->
+          <form method="GET" action="/" class="filter-bar" aria-label="Filter transactions">
+            <div class="filter-controls">
+              <div class="filter-group">
+                <label for="filter-type" class="filter-label">Type</label>
+                <select
+                  id="filter-type"
+                  name="type"
+                  class="filter-select"
+                  onchange="this.form.submit()"
+                >
+                  <option value="ALL" selected={typeFilter === 'ALL'}>All Types</option>
+                  <option value="INCOME" selected={typeFilter === 'INCOME'}>Income Only</option>
+                  <option value="EXPENSE" selected={typeFilter === 'EXPENSE'}>Expense Only</option>
+                </select>
+              </div>
+
+              <div class="filter-group">
+                <label for="filter-category" class="filter-label">Category</label>
+                <select
+                  id="filter-category"
+                  name="category"
+                  class="filter-select"
+                  onchange="this.form.submit()"
+                >
+                  <option value="ALL" selected={categoryFilter === 'ALL'}>All Categories</option>
+                  {categories.map((cat) => (
+                    <option value={cat.id} selected={categoryFilter === cat.id}>
+                      {cat.name} ({cat.type === 'INCOME' ? 'Income' : 'Expense'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div class="filter-group">
+                <label for="filter-month" class="filter-label">Month</label>
+                <div class="month-input-wrapper">
+                  <input
+                    type="month"
+                    id="filter-month"
+                    name="month"
+                    value={hasMonthFilter ? monthFilter : ''}
+                    class="filter-input"
+                    onchange="this.form.submit()"
+                  />
+                  {hasMonthFilter && (
+                    <button
+                      type="button"
+                      class="clear-month-btn"
+                      title="Show all months"
+                      aria-label="Clear month filter"
+                      onclick="document.getElementById('filter-month').value=''; this.form.submit();"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </form>
 
           {transactions.length === 0 ? (
             <div class="empty-state">
-              <div class="empty-icon" aria-hidden="true">📋</div>
-              <h3 class="empty-title">No transactions yet</h3>
-              <p class="empty-message">No transactions yet. Add your first transaction below!</p>
+              <div class="empty-icon" aria-hidden="true">{hasActiveFilters ? '🔍' : '📋'}</div>
+              <h3 class="empty-title">
+                {hasActiveFilters ? 'No matching transactions' : 'No transactions yet'}
+              </h3>
+              <p class="empty-message">
+                {hasActiveFilters
+                  ? 'No transactions match your current filters.'
+                  : 'No transactions yet. Add your first transaction below!'}
+              </p>
+              {hasActiveFilters && (
+                <a href="/" class="empty-reset-btn">
+                  Reset Filters
+                </a>
+              )}
             </div>
           ) : (
             <div class="table-container">
@@ -932,12 +1047,139 @@ const todayDateString = new Date().toISOString().split('T')[0];
     overflow: hidden;
   }
 
+  .filter-active-badge {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.45rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-radius: 9999px;
+    background-color: var(--color-balance-bg);
+    color: var(--color-balance);
+    vertical-align: middle;
+  }
+
   .section-header {
     padding: 1.25rem 1.5rem;
     border-bottom: 1px solid var(--border-subtle);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .reset-filters-link {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-balance);
+    text-decoration: none;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-balance-bg);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .reset-filters-link:hover {
+    background-color: #e0e7ff;
+    color: #3730a3;
+  }
+
+  /* Filter Bar */
+  .filter-bar {
+    padding: 0.875rem 1.5rem;
+    background-color: #f8fafc;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .filter-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 165px;
+    flex: 1;
+    max-width: 240px;
+  }
+
+  .filter-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .filter-select,
+  .filter-input {
+    height: 36px;
+    padding: 0.375rem 0.65rem;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .filter-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 14px;
+    padding-right: 1.85rem;
+    cursor: pointer;
+  }
+
+  .filter-select:focus,
+  .filter-input:focus {
+    outline: none;
+    border-color: var(--color-balance);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  }
+
+  .month-input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .month-input-wrapper .filter-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .clear-month-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 36px;
+    padding: 0;
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .clear-month-btn:hover {
+    background-color: var(--color-expense-bg);
+    border-color: #fecaca;
+    color: var(--color-expense-dark);
   }
 
   .section-title-wrapper {
@@ -1148,6 +1390,24 @@ const todayDateString = new Date().toISOString().split('T')[0];
     max-width: 400px;
   }
 
+  .empty-reset-btn {
+    margin-top: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-balance);
+    background-color: var(--color-balance-bg);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .empty-reset-btn:hover {
+    background-color: #e0e7ff;
+  }
+
   @media (max-width: 840px) {
     .form-grid {
       grid-template-columns: 1fr 1fr;
@@ -1187,6 +1447,15 @@ const todayDateString = new Date().toISOString().split('T')[0];
     .submit-button {
       width: 100%;
       justify-content: center;
+    }
+
+    .filter-bar {
+      padding: 0.875rem 1rem;
+    }
+
+    .filter-group {
+      max-width: none;
+      min-width: 100%;
     }
   }
 </style>
