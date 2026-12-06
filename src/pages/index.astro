@@ -50,6 +50,56 @@ for (const t of transactions) {
 
 const netBalanceCents = totalIncomeCents - totalExpenseCents;
 
+// Aggregate expense breakdown by category
+const breakdownPalette = [
+  '#4f46e5', // Indigo
+  '#ef4444', // Coral Red
+  '#f59e0b', // Amber
+  '#10b981', // Emerald
+  '#8b5cf6', // Violet
+  '#06b6d4', // Cyan
+  '#ec4899', // Pink
+];
+
+const expenseMap = new Map();
+for (const t of transactions) {
+  if (t.type !== 'EXPENSE') continue;
+  const key = t.category_id || 'uncategorized';
+  const name = t.category_name || 'Uncategorized';
+  const icon = t.category_icon || null;
+  const amount = Number(t.amount_cents) || 0;
+
+  if (!expenseMap.has(key)) {
+    expenseMap.set(key, { id: key, name, icon, totalCents: 0 });
+  }
+  expenseMap.get(key).totalCents += amount;
+}
+
+const expenseBreakdown = Array.from(expenseMap.values())
+  .sort((a, b) => b.totalCents - a.totalCents)
+  .map((item, index) => {
+    const percentage =
+      totalExpenseCents > 0
+        ? Number(((item.totalCents / totalExpenseCents) * 100).toFixed(1))
+        : 0;
+    return {
+      ...item,
+      percentage,
+      percentageLabel: `${percentage.toFixed(1)}%`,
+      color: breakdownPalette[index % breakdownPalette.length],
+    };
+  });
+
+function getCategoryEmoji(icon) {
+  const map = {
+    cash: '💵',
+    briefcase: '💼',
+    'shopping-cart': '🛒',
+    utensils: '🍽️',
+  };
+  return map[icon] || '🏷️';
+}
+
 // Helper to format cents into currency string (e.g. 1050 -> '$10.50')
 function formatCurrency(cents) {
   const isNegative = cents < 0;
@@ -156,6 +206,63 @@ const todayDateString = new Date().toISOString().split('T')[0];
               {hasActiveFilters ? 'Net for filtered period' : 'Current net standing'}
             </span>
           </div>
+        </section>
+
+        <!-- Spending Breakdown Card -->
+        <section class="card breakdown-section" aria-label="Spending by Category">
+          <div class="breakdown-header">
+            <div class="breakdown-title-wrapper">
+              <span class="breakdown-icon" aria-hidden="true">📊</span>
+              <div>
+                <h2 class="breakdown-title">
+                  Spending by Category
+                  {hasActiveFilters && <span class="filter-active-badge">Filtered</span>}
+                </h2>
+                <p class="breakdown-subtitle">
+                  {expenseBreakdown.length > 0
+                    ? `Breakdown across ${expenseBreakdown.length} expense ${expenseBreakdown.length === 1 ? 'category' : 'categories'}`
+                    : 'Expense distribution'}
+                </p>
+              </div>
+            </div>
+            {expenseBreakdown.length > 0 && (
+              <div class="breakdown-total">
+                <span class="breakdown-total-label">Total Spent</span>
+                <span class="breakdown-total-value">{formatCurrency(totalExpenseCents)}</span>
+              </div>
+            )}
+          </div>
+
+          {expenseBreakdown.length === 0 ? (
+            <div class="breakdown-empty">
+              <p class="breakdown-empty-text">No expense data to display for the current view.</p>
+            </div>
+          ) : (
+            <div class="breakdown-list">
+              {expenseBreakdown.map((item) => (
+                <div class="breakdown-item">
+                  <div class="breakdown-item-row">
+                    <div class="breakdown-category">
+                      <span class="breakdown-category-icon" aria-hidden="true">
+                        {getCategoryEmoji(item.icon)}
+                      </span>
+                      <span class="breakdown-category-name">{item.name}</span>
+                    </div>
+                    <div class="breakdown-metrics">
+                      <span class="breakdown-amount">{formatCurrency(item.totalCents)}</span>
+                      <span class="breakdown-percentage">{item.percentageLabel}</span>
+                    </div>
+                  </div>
+                  <div class="progress-track" role="progressbar" aria-valuenow={item.percentage} aria-valuemin={0} aria-valuemax={100}>
+                    <div
+                      class="progress-fill"
+                      style={`width: ${item.percentage}%; background-color: ${item.color};`}
+                    ></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <!-- Add Transaction Form Section -->
@@ -817,6 +924,146 @@ const todayDateString = new Date().toISOString().split('T')[0];
   .card-footnote {
     font-size: 0.75rem;
     color: var(--text-muted);
+  }
+
+  /* Spending Breakdown Card */
+  .breakdown-section {
+    padding: 1.5rem;
+  }
+
+  .breakdown-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .breakdown-title-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .breakdown-icon {
+    font-size: 1.5rem;
+  }
+
+  .breakdown-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .breakdown-subtitle {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+  }
+
+  .breakdown-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .breakdown-total-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+  }
+
+  .breakdown-total-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--color-expense-dark);
+  }
+
+  .breakdown-empty {
+    padding: 1.25rem 0.5rem;
+    text-align: center;
+  }
+
+  .breakdown-empty-text {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+  }
+
+  .breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .breakdown-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .breakdown-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .breakdown-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .breakdown-category-icon {
+    font-size: 1rem;
+  }
+
+  .breakdown-metrics {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .breakdown-amount {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .breakdown-percentage {
+    display: inline-block;
+    min-width: 52px;
+    text-align: center;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background-color: #f1f5f9;
+    border-radius: 9999px;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background-color: #f1f5f9;
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.3s ease;
   }
 
   /* Add Transaction Form */
