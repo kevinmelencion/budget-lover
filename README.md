@@ -1,43 +1,65 @@
-# Astro Starter Kit: Minimal
+# Budget Lover
 
-```sh
-npm create astro@latest -- --template minimal
+A clean, responsive personal finance and expense-tracking web application built with Astro SSR and PostgreSQL. Budget Lover lets you record income and expenses, filter your ledger by type, category, or month, and visualize category spending breakdowns in real time.
+
+## Tech Stack
+
+- **Framework:** [Astro](https://astro.build/) (Server-Side Rendering)
+- **Language:** JavaScript (ES Modules)
+- **Database:** PostgreSQL via [`postgres`](https://github.com/porsager/postgres) (compatible with Neon / Supabase)
+- **Deployment:** [Vercel](https://vercel.com/) (`@astrojs/vercel`)
+
+## Core Features
+
+- **Dashboard Summaries:** Real-time Total Income, Total Expenses, and Net Balance cards calculated from the current view.
+- **Add & Delete Transactions:** Create income or expense entries with integer-cent storage (`amount_cents`) to avoid floating-point rounding errors, and delete entries with confirmation.
+- **URL-Based Ledger Filtering:** Filter transactions by type (`ALL`, `INCOME`, `EXPENSE`), category, and month (`YYYY-MM`) via shareable URL query parameters.
+- **Category Spending Breakdown:** Visual progress-bar breakdown of expenses grouped by category, sorted from highest to lowest spend with percentage shares.
+
+## Local Setup & Onboarding
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd budget-lover
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+### 2. Install dependencies
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```bash
+npm install
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+### 3. Configure environment variables
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+Create a `.env` file in the project root with your PostgreSQL connection string:
 
-Any static assets, like images, can be placed in the `public/` directory.
+```env
+DATABASE_URL="postgresql://user:password@host:5432/budget_lover?sslmode=require"
+```
 
-## 🧞 Commands
+### 4. Run database migrations
 
-All commands are run from the root of the project, from a terminal:
+Create the `transaction_type` enum, `categories` and `transactions` tables, and seed default categories:
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+```bash
+npm run db:migrate
+```
 
-## 👀 Want to learn more?
+### 5. Start the development server
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+```bash
+npm run dev
+```
+
+The app will be available at `http://localhost:4321`.
+
+## Available Scripts
+
+| Command              | Description                                      |
+| :------------------- | :----------------------------------------------- |
+| `npm run dev`        | Start the Astro SSR development server           |
+| `npm run build`      | Build the application for production on Vercel   |
+| `npm run preview`    | Preview the production build locally             |
+| `npm run db:migrate` | Run database schema migration and seed script    |
