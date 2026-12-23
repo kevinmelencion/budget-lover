@@ -56,10 +56,25 @@ async function migrate() {
 
     // 4. Seed default categories
     const defaultCategories = [
+      // Existing starter categories
       { name: 'Salary', type: 'INCOME', icon: 'cash' },
       { name: 'Freelance', type: 'INCOME', icon: 'briefcase' },
       { name: 'Groceries', type: 'EXPENSE', icon: 'shopping-cart' },
       { name: 'Dining', type: 'EXPENSE', icon: 'utensils' },
+
+      // Additional EXPENSE categories
+      { name: 'Transportation', type: 'EXPENSE', icon: 'bus' },
+      { name: 'Bills & Utilities', type: 'EXPENSE', icon: 'bolt' },
+      { name: 'Entertainment', type: 'EXPENSE', icon: 'film' },
+      { name: 'Shopping', type: 'EXPENSE', icon: 'bag' },
+      { name: 'Health', type: 'EXPENSE', icon: 'heart' },
+      { name: 'Other Expense', type: 'EXPENSE', icon: 'tag' },
+
+      // Additional INCOME categories
+      { name: 'Bonus', type: 'INCOME', icon: 'gift' },
+      { name: 'Investments', type: 'INCOME', icon: 'trending-up' },
+      { name: 'Refund', type: 'INCOME', icon: 'rotate-ccw' },
+      { name: 'Other Income', type: 'INCOME', icon: 'plus-circle' },
     ];
 
     for (const category of defaultCategories) {

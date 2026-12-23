@@ -59,6 +59,9 @@ const breakdownPalette = [
   '#8b5cf6', // Violet
   '#06b6d4', // Cyan
   '#ec4899', // Pink
+  '#14b8a6', // Teal
+  '#f97316', // Orange
+  '#64748b', // Slate
 ];
 
 const expenseMap = new Map();
@@ -103,14 +106,25 @@ const donutStops = expenseBreakdown.map((item, idx) => {
 const donutGradient =
   donutStops.length > 0 ? `conic-gradient(${donutStops.join(', ')})` : 'none';
 
+const categoryEmojiMap = {
+  cash: '💵',
+  briefcase: '💼',
+  'shopping-cart': '🛒',
+  utensils: '🍽️',
+  bus: '🚌',
+  bolt: '⚡',
+  film: '🎬',
+  bag: '🛍️',
+  heart: '❤️',
+  tag: '🏷️',
+  gift: '🎁',
+  'trending-up': '📈',
+  'rotate-ccw': '↩️',
+  'plus-circle': '➕',
+};
+
 function getCategoryEmoji(icon) {
-  const map = {
-    cash: '💵',
-    briefcase: '💼',
-    'shopping-cart': '🛒',
-    utensils: '🍽️',
-  };
-  return map[icon] || '🏷️';
+  return categoryEmojiMap[icon] || '🏷️';
 }
 
 // Helper to format cents into currency string (e.g. 1050 -> '$10.50')
@@ -366,8 +380,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
                     <option value="" disabled selected>Select category</option>
                     {categories.map((c) => (
                       <option value={c.id} data-type={c.type}>
-                        {c.icon === 'cash' ? '💵 ' : c.icon === 'briefcase' ? '💼 ' : c.icon === 'shopping-cart' ? '🛒 ' : c.icon === 'utensils' ? '🍽️ ' : '🏷️ '}
-                        {c.name}
+                        {getCategoryEmoji(c.icon)} {c.name}
                       </option>
                     ))}
                   </select>
@@ -529,11 +542,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
                         <td>
                           <span class="category-pill">
                             <span class="category-icon-tag">
-                              {tx.category_icon === 'cash' && '💵'}
-                              {tx.category_icon === 'briefcase' && '💼'}
-                              {tx.category_icon === 'shopping-cart' && '🛒'}
-                              {tx.category_icon === 'utensils' && '🍽️'}
-                              {!['cash', 'briefcase', 'shopping-cart', 'utensils'].includes(tx.category_icon) && '🏷️'}
+                              {getCategoryEmoji(tx.category_icon)}
                             </span>
                             <span class="category-name">{tx.category_name || 'Uncategorized'}</span>
                           </span>
@@ -603,6 +612,16 @@ const todayDateString = new Date().toISOString().split('T')[0];
           briefcase: '💼',
           'shopping-cart': '🛒',
           utensils: '🍽️',
+          bus: '🚌',
+          bolt: '⚡',
+          film: '🎬',
+          bag: '🛍️',
+          heart: '❤️',
+          tag: '🏷️',
+          gift: '🎁',
+          'trending-up': '📈',
+          'rotate-ccw': '↩️',
+          'plus-circle': '➕',
         };
 
         function getSelectedType() {
