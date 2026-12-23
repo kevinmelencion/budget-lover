@@ -17,7 +17,7 @@ test.describe('Budget Lover E2E', () => {
 
     await page.goto('/');
 
-    // a. Add an EXPENSE transaction ($12.50, Dining category, unique note)
+    // a. Add an EXPENSE transaction (₱12.50, Dining category, unique note)
     await page.locator('input[name="type"][value="EXPENSE"]').check({ force: true });
     await page.locator('#amount').fill('12.50');
 
@@ -33,10 +33,10 @@ test.describe('Budget Lover E2E', () => {
       page.locator('#submit-btn').click(),
     ]);
 
-    // b. Verify the new transaction appears in the ledger table with $12.50 and the unique note
+    // b. Verify the new transaction appears in the ledger table with ₱12.50 and the unique note
     const targetRow = page.locator('tr.transaction-row', { hasText: uniqueNote });
     await expect(targetRow).toBeVisible();
-    await expect(targetRow).toContainText('$12.50');
+    await expect(targetRow).toContainText('₱12.50');
     await expect(targetRow).toContainText('Dining');
 
     // c. Verify the Donut Chart renders and includes Dining in .donut-legend
@@ -44,16 +44,21 @@ test.describe('Budget Lover E2E', () => {
     await expect(page.locator('.donut-hole')).toBeVisible();
     await expect(page.locator('.donut-legend')).toContainText('Dining');
 
-    // d. Filter by INCOME and verify the expense row disappears and donut card shows empty state
+    // d. Filter by INCOME and verify the expense row disappears and donut card updates accordingly
     await Promise.all([
       page.waitForURL(/\?type=INCOME/),
       page.locator('#filter-type').selectOption('INCOME'),
     ]);
 
     await expect(page.locator('tr.transaction-row', { hasText: uniqueNote })).toHaveCount(0);
-    await expect(page.locator('.breakdown-section')).toContainText(
-      'No expense data to display for the current view.'
-    );
+    const incomeRowCount = await page.locator('tr.transaction-row').count();
+    if (incomeRowCount > 0) {
+      await expect(page.locator('.donut-legend')).toContainText('Remaining Budget');
+    } else {
+      await expect(page.locator('.breakdown-section')).toContainText(
+        'No expense data to display for the current view.'
+      );
+    }
 
     // e. Reset filters back to '/', accept confirmation dialog, and delete the test transaction
     await Promise.all([

@@ -55,7 +55,7 @@ const breakdownPalette = [
   '#4f46e5', // Indigo
   '#ef4444', // Coral Red
   '#f59e0b', // Amber
-  '#10b981', // Emerald
+  '#0ea5e9', // Sky Blue
   '#8b5cf6', // Violet
   '#06b6d4', // Cyan
   '#ec4899', // Pink
@@ -78,12 +78,19 @@ for (const t of transactions) {
   expenseMap.get(key).totalCents += amount;
 }
 
+const remainingBudgetCents = totalIncomeCents - totalExpenseCents;
+const hasIncome = totalIncomeCents > 0;
+const hasRemainingBudget = hasIncome && totalIncomeCents > totalExpenseCents;
+const isOverBudget = hasIncome && totalExpenseCents > totalIncomeCents;
+const chartBaseCents = Math.max(totalIncomeCents, totalExpenseCents);
+const effectiveChartBase = hasRemainingBudget ? totalIncomeCents : totalExpenseCents;
+
 const expenseBreakdown = Array.from(expenseMap.values())
   .sort((a, b) => b.totalCents - a.totalCents)
   .map((item, index) => {
     const percentage =
-      totalExpenseCents > 0
-        ? Number(((item.totalCents / totalExpenseCents) * 100).toFixed(1))
+      effectiveChartBase > 0
+        ? Number(((item.totalCents / effectiveChartBase) * 100).toFixed(1))
         : 0;
     return {
       ...item,
@@ -93,18 +100,36 @@ const expenseBreakdown = Array.from(expenseMap.values())
     };
   });
 
+const chartSlices = [...expenseBreakdown];
+if (hasRemainingBudget) {
+  const remainingPercent = Number(((remainingBudgetCents / totalIncomeCents) * 100).toFixed(1));
+  chartSlices.push({
+    id: 'remaining-budget',
+    name: 'Remaining Budget',
+    icon: 'wallet',
+    totalCents: remainingBudgetCents,
+    percentage: remainingPercent,
+    percentageLabel: `${remainingPercent.toFixed(1)}%`,
+    color: '#10b981',
+    isRemaining: true,
+  });
+}
+
 // Compute cumulative CSS conic-gradient stops for the donut chart
 let cumulativePercent = 0;
-const donutStops = expenseBreakdown.map((item, idx) => {
+const donutStops = chartSlices.map((item, idx) => {
   const start = cumulativePercent;
-  const isLast = idx === expenseBreakdown.length - 1;
-  const rawSlice = totalExpenseCents > 0 ? (item.totalCents / totalExpenseCents) * 100 : 0;
+  const isLast = idx === chartSlices.length - 1;
+  const rawSlice = effectiveChartBase > 0 ? (item.totalCents / effectiveChartBase) * 100 : 0;
   const end = isLast ? 100 : Number((start + rawSlice).toFixed(2));
   cumulativePercent = end;
   return `${item.color} ${start}% ${end}%`;
 });
 const donutGradient =
   donutStops.length > 0 ? `conic-gradient(${donutStops.join(', ')})` : 'none';
+
+const showRemainingInHole = hasIncome && remainingBudgetCents >= 0;
+const hasChartData = totalExpenseCents > 0 || totalIncomeCents > 0;
 
 const categoryEmojiMap = {
   cash: '💵',
@@ -121,21 +146,23 @@ const categoryEmojiMap = {
   'trending-up': '📈',
   'rotate-ccw': '↩️',
   'plus-circle': '➕',
+  wallet: '💰',
 };
 
 function getCategoryEmoji(icon) {
   return categoryEmojiMap[icon] || '🏷️';
 }
 
-// Helper to format cents into currency string (e.g. 1050 -> '$10.50')
+// Helper to format cents into PHP currency string (e.g. 125000 -> '₱1,250.00')
+const phpFormatter = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 function formatCurrency(cents) {
-  const isNegative = cents < 0;
-  const absCents = Math.abs(cents);
-  const dollars = (absCents / 100).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `${isNegative ? '-' : ''}$${dollars}`;
+  return phpFormatter.format(cents / 100);
 }
 
 // Helper to format dates cleanly
@@ -244,15 +271,18 @@ const todayDateString = new Date().toISOString().split('T')[0];
                 <h2 class="breakdown-title">
                   Spending by Category
                   {hasActiveFilters && <span class="filter-active-badge">Filtered</span>}
+                  {isOverBudget && <span class="over-budget-badge">Over Budget</span>}
                 </h2>
                 <p class="breakdown-subtitle">
-                  {expenseBreakdown.length > 0
-                    ? `Breakdown across ${expenseBreakdown.length} expense ${expenseBreakdown.length === 1 ? 'category' : 'categories'}`
-                    : 'Expense distribution'}
+                  {hasRemainingBudget
+                    ? `Expenses vs. remaining budget of ${formatCurrency(totalIncomeCents)}`
+                    : expenseBreakdown.length > 0
+                      ? `Breakdown across ${expenseBreakdown.length} expense ${expenseBreakdown.length === 1 ? 'category' : 'categories'}`
+                      : 'Expense distribution'}
                 </p>
               </div>
             </div>
-            {expenseBreakdown.length > 0 && (
+            {hasChartData && (
               <div class="breakdown-total">
                 <span class="breakdown-total-label">Total Spent</span>
                 <span class="breakdown-total-value">{formatCurrency(totalExpenseCents)}</span>
@@ -260,7 +290,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
             )}
           </div>
 
-          {expenseBreakdown.length === 0 ? (
+          {!hasChartData ? (
             <div class="breakdown-empty">
               <p class="breakdown-empty-text">No expense data to display for the current view.</p>
             </div>
@@ -271,18 +301,26 @@ const todayDateString = new Date().toISOString().split('T')[0];
                   class="donut-chart"
                   style={`background: ${donutGradient};`}
                   role="img"
-                  aria-label={`Expense donut chart totaling ${formatCurrency(totalExpenseCents)}`}
+                  aria-label={
+                    showRemainingInHole
+                      ? `Budget donut chart with ${formatCurrency(remainingBudgetCents)} remaining`
+                      : `Expense donut chart totaling ${formatCurrency(totalExpenseCents)}`
+                  }
                 >
                   <div class="donut-hole">
-                    <span class="donut-hole-label">Total Spent</span>
-                    <span class="donut-hole-value">{formatCurrency(totalExpenseCents)}</span>
+                    <span class="donut-hole-label">
+                      {showRemainingInHole ? 'Remaining' : 'Total Spent'}
+                    </span>
+                    <span class={`donut-hole-value ${showRemainingInHole ? 'donut-value-remaining' : ''}`}>
+                      {formatCurrency(showRemainingInHole ? remainingBudgetCents : totalExpenseCents)}
+                    </span>
                   </div>
                 </div>
               </div>
 
               <ul class="donut-legend">
-                {expenseBreakdown.map((item) => (
-                  <li class="legend-item">
+                {chartSlices.map((item) => (
+                  <li class={`legend-item ${item.isRemaining ? 'legend-item-remaining' : ''}`}>
                     <div class="legend-category">
                       <span
                         class="legend-swatch"
@@ -356,9 +394,9 @@ const todayDateString = new Date().toISOString().split('T')[0];
 
               <!-- Amount Input -->
               <div class="form-group">
-                <label for="amount" class="form-label">Amount ($)</label>
+                <label for="amount" class="form-label">Amount (₱)</label>
                 <div class="input-prefix-wrapper">
-                  <span class="currency-prefix">$</span>
+                  <span class="currency-prefix">₱</span>
                   <input
                     type="number"
                     id="amount"
@@ -676,7 +714,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
           // Basic client validation
           const parsedAmount = parseFloat(amountValue);
           if (!amountValue || isNaN(parsedAmount) || parsedAmount <= 0) {
-            showError('Please enter a valid amount greater than $0.00.');
+            showError('Please enter a valid amount greater than ₱0.00.');
             form.amount?.focus();
             return;
           }
@@ -1095,6 +1133,25 @@ const todayDateString = new Date().toISOString().split('T')[0];
     word-break: break-word;
   }
 
+  .donut-value-remaining {
+    color: var(--color-income-dark);
+  }
+
+  .over-budget-badge {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-radius: 9999px;
+    background-color: var(--color-expense-bg);
+    color: var(--color-expense-dark);
+    border: 1px solid #fecaca;
+    vertical-align: middle;
+  }
+
   .donut-legend {
     list-style: none;
     display: flex;
@@ -1111,6 +1168,11 @@ const todayDateString = new Date().toISOString().split('T')[0];
     border-radius: var(--radius-sm);
     background-color: #f8fafc;
     border: 1px solid var(--border-subtle);
+  }
+
+  .legend-item-remaining {
+    background-color: var(--color-income-bg);
+    border-color: #a7f3d0;
   }
 
   .legend-category {
