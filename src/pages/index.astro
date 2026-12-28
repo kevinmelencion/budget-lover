@@ -136,6 +136,8 @@ const categoryEmojiMap = {
   briefcase: '💼',
   'shopping-cart': '🛒',
   utensils: '🍽️',
+  coffee: '☕',
+  snacks: '🍿',
   bus: '🚌',
   bolt: '⚡',
   film: '🎬',
@@ -152,6 +154,10 @@ const categoryEmojiMap = {
 function getCategoryEmoji(icon) {
   return categoryEmojiMap[icon] || '🏷️';
 }
+
+const iconEntries = Object.entries(categoryEmojiMap).filter(([key]) => key !== 'wallet');
+const expenseCategories = categories.filter((c) => c.type === 'EXPENSE');
+const incomeCategories = categories.filter((c) => c.type === 'INCOME');
 
 // Helper to format cents into PHP currency string (e.g. 125000 -> '₱1,250.00')
 const phpFormatter = new Intl.NumberFormat('en-PH', {
@@ -217,6 +223,14 @@ const todayDateString = new Date().toISOString().split('T')[0];
               <p class="brand-subtitle">Financial Overview & Transaction Tracking</p>
             </div>
           </div>
+          <button
+            type="button"
+            id="manage-categories-btn"
+            class="manage-categories-btn"
+          >
+            <span aria-hidden="true">🏷️</span>
+            <span>Manage Categories</span>
+          </button>
         </div>
       </header>
 
@@ -772,7 +786,395 @@ const todayDateString = new Date().toISOString().split('T')[0];
       </form>
     </dialog>
 
+    <!-- Manage Categories Modal -->
+    <dialog
+      id="manage-categories-dialog"
+      class="edit-modal categories-modal"
+      aria-labelledby="categories-modal-title"
+      data-icon-map={JSON.stringify(categoryEmojiMap)}
+    >
+      <div class="edit-modal-header">
+        <div class="form-title-wrapper">
+          <span class="form-icon" aria-hidden="true">🏷️</span>
+          <div>
+            <h2 id="categories-modal-title" class="form-title">Manage Categories</h2>
+            <p class="form-subtitle">Add, rename, or remove custom categories</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="categories-modal-close"
+          class="edit-modal-close"
+          aria-label="Close categories modal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="categories-modal-body">
+        <!-- Inline Add New Category Form -->
+        <form id="add-category-form" class="add-category-form" novalidate>
+          <h3 class="category-section-label">Add New Category</h3>
+          <div class="add-category-grid">
+            <div class="form-group category-type-group">
+              <div class="type-toggle-group">
+                <label class="type-toggle-label">
+                  <input
+                    type="radio"
+                    name="cat-type"
+                    value="EXPENSE"
+                    checked
+                    class="type-radio sr-only"
+                  />
+                  <span class="type-toggle-button expense-btn">
+                    <span class="type-arrow">↓</span> Expense
+                  </span>
+                </label>
+                <label class="type-toggle-label">
+                  <input
+                    type="radio"
+                    name="cat-type"
+                    value="INCOME"
+                    class="type-radio sr-only"
+                  />
+                  <span class="type-toggle-button income-btn">
+                    <span class="type-arrow">↑</span> Income
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <input
+                type="text"
+                id="new-category-name"
+                name="name"
+                placeholder="Category name"
+                maxlength="50"
+                required
+                class="form-input"
+                aria-label="Category name"
+              />
+            </div>
+
+            <div class="form-group">
+              <div class="select-wrapper">
+                <select
+                  id="new-category-icon"
+                  name="icon"
+                  class="form-select"
+                  aria-label="Category icon"
+                >
+                  {iconEntries.map(([key, emoji]) => (
+                    <option value={key} selected={key === 'tag'}>
+                      {emoji} {key}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" id="add-category-btn" class="submit-button add-category-submit">
+              <span class="submit-button-text">Add</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Inline Error / Success Banner -->
+        <div id="category-modal-alert" class="category-alert" style="display: none;" role="alert"></div>
+
+        <!-- Expense Categories List -->
+        <div class="category-list-section">
+          <div class="category-list-header">
+            <h3 class="category-section-label">Expense Categories</h3>
+            <span class="count-badge">{expenseCategories.length}</span>
+          </div>
+          {expenseCategories.length === 0 ? (
+            <p class="category-empty">No expense categories yet.</p>
+          ) : (
+            <ul class="category-manage-list">
+              {expenseCategories.map((cat) => (
+                <li
+                  class="category-manage-item"
+                  data-id={cat.id}
+                  data-name={cat.name}
+                  data-icon={cat.icon || 'tag'}
+                  data-type={cat.type}
+                >
+                  <div class="category-view-row">
+                    <div class="category-item-info">
+                      <span class="category-item-emoji">{getCategoryEmoji(cat.icon)}</span>
+                      <span class="category-item-name">{cat.name}</span>
+                    </div>
+                    <div class="action-buttons">
+                      <button
+                        type="button"
+                        class="edit-btn cat-edit-btn"
+                        data-id={cat.id}
+                        title="Edit category"
+                        aria-label={`Edit category: ${cat.name}`}
+                      >
+                        <svg class="pencil-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 20h9"></path>
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="delete-btn cat-delete-btn"
+                        data-id={cat.id}
+                        data-name={cat.name}
+                        title="Delete category"
+                        aria-label={`Delete category: ${cat.name}`}
+                      >
+                        <svg class="trash-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                          <line x1="10" y1="11" x2="10" y2="17"></line>
+                          <line x1="14" y1="11" x2="14" y2="17"></line>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="category-edit-row" style="display: none;">
+                    <input
+                      type="text"
+                      class="form-input cat-edit-name"
+                      value={cat.name}
+                      maxlength="50"
+                      aria-label="Edit category name"
+                    />
+                    <select class="form-select cat-edit-icon" aria-label="Edit category icon">
+                      {iconEntries.map(([key, emoji]) => (
+                        <option value={key} selected={key === (cat.icon || 'tag')}>
+                          {emoji} {key}
+                        </option>
+                      ))}
+                    </select>
+                    <div class="cat-edit-actions">
+                      <button type="button" class="cancel-button cat-save-cancel-btn">Cancel</button>
+                      <button type="button" class="submit-button cat-save-btn">Save</button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <!-- Income Categories List -->
+        <div class="category-list-section">
+          <div class="category-list-header">
+            <h3 class="category-section-label">Income Categories</h3>
+            <span class="count-badge">{incomeCategories.length}</span>
+          </div>
+          {incomeCategories.length === 0 ? (
+            <p class="category-empty">No income categories yet.</p>
+          ) : (
+            <ul class="category-manage-list">
+              {incomeCategories.map((cat) => (
+                <li
+                  class="category-manage-item"
+                  data-id={cat.id}
+                  data-name={cat.name}
+                  data-icon={cat.icon || 'tag'}
+                  data-type={cat.type}
+                >
+                  <div class="category-view-row">
+                    <div class="category-item-info">
+                      <span class="category-item-emoji">{getCategoryEmoji(cat.icon)}</span>
+                      <span class="category-item-name">{cat.name}</span>
+                    </div>
+                    <div class="action-buttons">
+                      <button
+                        type="button"
+                        class="edit-btn cat-edit-btn"
+                        data-id={cat.id}
+                        title="Edit category"
+                        aria-label={`Edit category: ${cat.name}`}
+                      >
+                        <svg class="pencil-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 20h9"></path>
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="delete-btn cat-delete-btn"
+                        data-id={cat.id}
+                        data-name={cat.name}
+                        title="Delete category"
+                        aria-label={`Delete category: ${cat.name}`}
+                      >
+                        <svg class="trash-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                          <line x1="10" y1="11" x2="10" y2="17"></line>
+                          <line x1="14" y1="11" x2="14" y2="17"></line>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="category-edit-row" style="display: none;">
+                    <input
+                      type="text"
+                      class="form-input cat-edit-name"
+                      value={cat.name}
+                      maxlength="50"
+                      aria-label="Edit category name"
+                    />
+                    <select class="form-select cat-edit-icon" aria-label="Edit category icon">
+                      {iconEntries.map(([key, emoji]) => (
+                        <option value={key} selected={key === (cat.icon || 'tag')}>
+                          {emoji} {key}
+                        </option>
+                      ))}
+                    </select>
+                    <div class="cat-edit-actions">
+                      <button type="button" class="cancel-button cat-save-cancel-btn">Cancel</button>
+                      <button type="button" class="submit-button cat-save-btn">Save</button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div class="edit-modal-footer categories-modal-footer">
+        <button type="button" id="categories-done-btn" class="cancel-button">
+          Done
+        </button>
+      </div>
+    </dialog>
+
+    <!-- Reusable Confirmation Modal -->
+    <dialog id="confirm-dialog" class="edit-modal confirm-modal" aria-labelledby="confirm-title">
+      <div class="edit-modal-header">
+        <div class="form-title-wrapper">
+          <span class="form-icon" aria-hidden="true">🗑️</span>
+          <div>
+            <h2 id="confirm-title" class="form-title">Confirm Action</h2>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="confirm-close-btn"
+          class="edit-modal-close"
+          aria-label="Close confirmation dialog"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="confirm-modal-body">
+        <p id="confirm-message" class="confirm-message">Are you sure you want to proceed?</p>
+        <div id="confirm-error" class="form-error-alert" style="display: none;" role="alert"></div>
+      </div>
+      <div class="edit-modal-footer confirm-modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="cancel-button">
+          Cancel
+        </button>
+        <button type="button" id="confirm-ok-btn" class="danger-button">
+          Delete
+        </button>
+      </div>
+    </dialog>
+
     <script>
+      function getSharedIconMap() {
+        const categoriesDialog = document.getElementById('manage-categories-dialog');
+        try {
+          return JSON.parse(categoriesDialog?.getAttribute('data-icon-map') || '{}');
+        } catch {
+          return {};
+        }
+      }
+
+      const sharedIconMap = getSharedIconMap();
+
+      function openConfirmDialog({ title, message, confirmLabel = 'Delete', onConfirm }) {
+        const dialog = document.getElementById('confirm-dialog');
+        const titleEl = document.getElementById('confirm-title');
+        const messageEl = document.getElementById('confirm-message');
+        const errorEl = document.getElementById('confirm-error');
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+        const closeBtn = document.getElementById('confirm-close-btn');
+
+        if (!dialog || !titleEl || !messageEl || !okBtn || !cancelBtn || !closeBtn) return;
+
+        titleEl.textContent = title;
+        messageEl.textContent = message;
+        okBtn.textContent = confirmLabel;
+        okBtn.disabled = false;
+        cancelBtn.disabled = false;
+        if (errorEl) {
+          errorEl.style.display = 'none';
+          errorEl.textContent = '';
+        }
+
+        const cleanup = () => {
+          okBtn.removeEventListener('click', handleOk);
+          cancelBtn.removeEventListener('click', handleCancel);
+          closeBtn.removeEventListener('click', handleCancel);
+          dialog.removeEventListener('click', handleBackdrop);
+          dialog.removeEventListener('cancel', handleNativeCancel);
+        };
+
+        const close = () => {
+          cleanup();
+          if (dialog.open) dialog.close();
+        };
+
+        const handleCancel = () => close();
+        const handleBackdrop = (e) => {
+          if (e.target === dialog) close();
+        };
+        const handleNativeCancel = () => cleanup();
+
+        const handleOk = async () => {
+          if (errorEl) {
+            errorEl.style.display = 'none';
+            errorEl.textContent = '';
+          }
+          okBtn.disabled = true;
+          cancelBtn.disabled = true;
+          okBtn.textContent = 'Deleting...';
+
+          try {
+            const result = await onConfirm({ close, showError: (msg) => {
+              if (errorEl) {
+                errorEl.textContent = msg;
+                errorEl.style.display = 'block';
+              }
+            }});
+            if (result !== false) {
+              close();
+            } else {
+              okBtn.disabled = false;
+              cancelBtn.disabled = false;
+              okBtn.textContent = confirmLabel;
+            }
+          } catch (err) {
+            if (errorEl) {
+              errorEl.textContent = err.message || 'An unexpected error occurred.';
+              errorEl.style.display = 'block';
+            }
+            okBtn.disabled = false;
+            cancelBtn.disabled = false;
+            okBtn.textContent = confirmLabel;
+          }
+        };
+
+        okBtn.addEventListener('click', handleOk);
+        cancelBtn.addEventListener('click', handleCancel);
+        closeBtn.addEventListener('click', handleCancel);
+        dialog.addEventListener('click', handleBackdrop);
+        dialog.addEventListener('cancel', handleNativeCancel);
+
+        dialog.showModal();
+      }
       function initTransactionForm() {
         const form = document.getElementById('transaction-form');
         if (!form) return;
@@ -794,22 +1196,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
           dateInput.value = `${year}-${month}-${day}`;
         }
 
-        const iconMap = {
-          cash: '💵',
-          briefcase: '💼',
-          'shopping-cart': '🛒',
-          utensils: '🍽️',
-          bus: '🚌',
-          bolt: '⚡',
-          film: '🎬',
-          bag: '🛍️',
-          heart: '❤️',
-          tag: '🏷️',
-          gift: '🎁',
-          'trending-up': '📈',
-          'rotate-ccw': '↩️',
-          'plus-circle': '➕',
-        };
+        const iconMap = sharedIconMap;
 
         function getSelectedType() {
           const checked = form.querySelector('input[name="type"]:checked');
@@ -923,37 +1310,42 @@ const todayDateString = new Date().toISOString().split('T')[0];
       }
 
       function initDeleteHandlers() {
-        const deleteButtons = document.querySelectorAll('.delete-btn');
+        const deleteButtons = document.querySelectorAll('.transactions-table .delete-btn');
         deleteButtons.forEach((btn) => {
-          btn.addEventListener('click', async (e) => {
+          btn.addEventListener('click', (e) => {
             e.preventDefault();
             const id = btn.getAttribute('data-id');
             if (!id) return;
 
-            const confirmed = window.confirm('Are you sure you want to delete this transaction?');
-            if (!confirmed) return;
+            openConfirmDialog({
+              title: 'Delete Transaction',
+              message: 'Are you sure you want to delete this transaction? This action cannot be undone.',
+              confirmLabel: 'Delete',
+              onConfirm: async ({ showError }) => {
+                btn.disabled = true;
+                btn.classList.add('is-deleting');
 
-            btn.disabled = true;
-            btn.classList.add('is-deleting');
+                try {
+                  const response = await fetch(`/api/transactions/${id}`, {
+                    method: 'DELETE',
+                  });
 
-            try {
-              const response = await fetch(`/api/transactions/${id}`, {
-                method: 'DELETE',
-              });
+                  const data = await response.json().catch(() => ({}));
 
-              const data = await response.json().catch(() => ({}));
+                  if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to delete transaction.');
+                  }
 
-              if (!response.ok || !data.success) {
-                throw new Error(data.error || 'Failed to delete transaction.');
-              }
-
-              // Reload page to update summary totals and transaction list
-              window.location.reload();
-            } catch (err) {
-              alert(err.message || 'An error occurred while deleting the transaction.');
-              btn.disabled = false;
-              btn.classList.remove('is-deleting');
-            }
+                  window.location.reload();
+                  return true;
+                } catch (err) {
+                  showError(err.message || 'An error occurred while deleting the transaction.');
+                  btn.disabled = false;
+                  btn.classList.remove('is-deleting');
+                  return false;
+                }
+              },
+            });
           });
         });
       }
@@ -976,23 +1368,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
         const cancelBtn = document.getElementById('edit-cancel-btn');
         const closeBtn = document.getElementById('edit-modal-close');
 
-        const iconMap = {
-          cash: '💵',
-          briefcase: '💼',
-          'shopping-cart': '🛒',
-          utensils: '🍽️',
-          bus: '🚌',
-          bolt: '⚡',
-          film: '🎬',
-          bag: '🛍️',
-          heart: '❤️',
-          tag: '🏷️',
-          gift: '🎁',
-          'trending-up': '📈',
-          'rotate-ccw': '↩️',
-          'plus-circle': '➕',
-          wallet: '💰',
-        };
+        const iconMap = sharedIconMap;
 
         function getSelectedType() {
           const checked = form.querySelector('input[name="edit-type"]:checked');
@@ -1055,7 +1431,7 @@ const todayDateString = new Date().toISOString().split('T')[0];
           if (e.target === dialog) closeModal();
         });
 
-        document.querySelectorAll('.edit-btn').forEach((btn) => {
+        document.querySelectorAll('.transactions-table .edit-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             clearError();
             if (saveBtn) saveBtn.disabled = false;
@@ -1137,10 +1513,194 @@ const todayDateString = new Date().toISOString().split('T')[0];
         });
       }
 
+      function initCategoryManager() {
+        const openBtn = document.getElementById('manage-categories-btn');
+        const dialog = document.getElementById('manage-categories-dialog');
+        if (!openBtn || !dialog) return;
+
+        const closeBtn = document.getElementById('categories-modal-close');
+        const doneBtn = document.getElementById('categories-done-btn');
+        const addForm = document.getElementById('add-category-form');
+        const nameInput = document.getElementById('new-category-name');
+        const iconSelect = document.getElementById('new-category-icon');
+        const addBtn = document.getElementById('add-category-btn');
+        const addBtnText = addBtn?.querySelector('.submit-button-text');
+        const alertBox = document.getElementById('category-modal-alert');
+
+        function clearAlert() {
+          if (!alertBox) return;
+          alertBox.style.display = 'none';
+          alertBox.textContent = '';
+          alertBox.className = 'category-alert';
+        }
+
+        function showAlert(msg, kind = 'error') {
+          if (!alertBox) return;
+          alertBox.textContent = msg;
+          alertBox.className = `category-alert ${kind === 'success' ? 'category-alert-success' : 'category-alert-error'}`;
+          alertBox.style.display = 'block';
+        }
+
+        function closeModal() {
+          if (dialog.open) dialog.close();
+          clearAlert();
+        }
+
+        openBtn.addEventListener('click', () => {
+          clearAlert();
+          dialog.showModal();
+        });
+
+        closeBtn?.addEventListener('click', closeModal);
+        doneBtn?.addEventListener('click', closeModal);
+        dialog.addEventListener('click', (e) => {
+          if (e.target === dialog) closeModal();
+        });
+
+        // Add new category
+        addForm?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          clearAlert();
+
+          const checkedType = addForm.querySelector('input[name="cat-type"]:checked');
+          const type = checkedType ? checkedType.value : 'EXPENSE';
+          const name = nameInput ? nameInput.value.trim() : '';
+          const icon = iconSelect ? iconSelect.value : 'tag';
+
+          if (!name) {
+            showAlert('Please enter a category name.', 'error');
+            nameInput?.focus();
+            return;
+          }
+
+          if (addBtn) addBtn.disabled = true;
+          if (addBtnText) addBtnText.textContent = 'Adding...';
+
+          try {
+            const response = await fetch('/api/categories', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name, type, icon }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+              throw new Error(data.error || 'Failed to add category.');
+            }
+
+            window.location.reload();
+          } catch (err) {
+            showAlert(err.message || 'An unexpected error occurred.', 'error');
+            if (addBtn) addBtn.disabled = false;
+            if (addBtnText) addBtnText.textContent = 'Add';
+          }
+        });
+
+        // Inline edit & delete handlers
+        dialog.querySelectorAll('.category-manage-item').forEach((item) => {
+          const id = item.getAttribute('data-id');
+          const viewRow = item.querySelector('.category-view-row');
+          const editRow = item.querySelector('.category-edit-row');
+          const editBtn = item.querySelector('.cat-edit-btn');
+          const deleteBtn = item.querySelector('.cat-delete-btn');
+          const cancelEditBtn = item.querySelector('.cat-save-cancel-btn');
+          const saveEditBtn = item.querySelector('.cat-save-btn');
+          const editNameInput = item.querySelector('.cat-edit-name');
+          const editIconSelect = item.querySelector('.cat-edit-icon');
+
+          editBtn?.addEventListener('click', () => {
+            clearAlert();
+            if (viewRow) viewRow.style.display = 'none';
+            if (editRow) editRow.style.display = 'flex';
+            editNameInput?.focus();
+          });
+
+          cancelEditBtn?.addEventListener('click', () => {
+            clearAlert();
+            if (editNameInput) editNameInput.value = item.getAttribute('data-name') || '';
+            if (editIconSelect) editIconSelect.value = item.getAttribute('data-icon') || 'tag';
+            if (editRow) editRow.style.display = 'none';
+            if (viewRow) viewRow.style.display = 'flex';
+          });
+
+          saveEditBtn?.addEventListener('click', async () => {
+            if (!id) return;
+            clearAlert();
+
+            const updatedName = editNameInput ? editNameInput.value.trim() : '';
+            const updatedIcon = editIconSelect ? editIconSelect.value : 'tag';
+
+            if (!updatedName) {
+              showAlert('Category name cannot be empty.', 'error');
+              editNameInput?.focus();
+              return;
+            }
+
+            saveEditBtn.disabled = true;
+            saveEditBtn.textContent = 'Saving...';
+
+            try {
+              const response = await fetch(`/api/categories/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: updatedName, icon: updatedIcon }),
+              });
+
+              const data = await response.json().catch(() => ({}));
+              if (!response.ok || !data.success) {
+                throw new Error(data.error || 'Failed to update category.');
+              }
+
+              window.location.reload();
+            } catch (err) {
+              showAlert(err.message || 'An unexpected error occurred.', 'error');
+              saveEditBtn.disabled = false;
+              saveEditBtn.textContent = 'Save';
+            }
+          });
+
+          deleteBtn?.addEventListener('click', () => {
+            if (!id) return;
+            clearAlert();
+
+            const catName = item.getAttribute('data-name') || 'this category';
+
+            openConfirmDialog({
+              title: 'Delete Category',
+              message: `Are you sure you want to delete category "${catName}"?`,
+              confirmLabel: 'Delete',
+              onConfirm: async ({ close }) => {
+                deleteBtn.disabled = true;
+
+                try {
+                  const response = await fetch(`/api/categories/${id}`, {
+                    method: 'DELETE',
+                  });
+
+                  const data = await response.json().catch(() => ({}));
+                  if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to delete category.');
+                  }
+
+                  window.location.reload();
+                  return true;
+                } catch (err) {
+                  close();
+                  showAlert(err.message || 'An unexpected error occurred.', 'error');
+                  deleteBtn.disabled = false;
+                  return true;
+                }
+              },
+            });
+          });
+        });
+      }
+
       function initDashboard() {
         initTransactionForm();
         initEditHandlers();
         initDeleteHandlers();
+        initCategoryManager();
       }
 
       // Run on DOM load
@@ -1211,6 +1771,33 @@ const todayDateString = new Date().toISOString().split('T')[0];
   .header-content {
     max-width: 1100px;
     margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .manage-categories-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.9rem;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background-color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .manage-categories-btn:hover {
+    background-color: var(--color-balance-bg);
+    border-color: #c7d2fe;
+    color: var(--color-balance);
   }
 
   .brand {
@@ -2201,6 +2788,222 @@ const todayDateString = new Date().toISOString().split('T')[0];
     color: var(--text-primary);
   }
 
+  /* Manage Categories Modal */
+  .categories-modal {
+    width: min(94vw, 620px);
+    max-height: 88vh;
+    overflow: hidden;
+  }
+
+  .categories-modal[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .categories-modal-body {
+    padding: 1.25rem 1.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .categories-modal-footer {
+    padding: 1rem 1.5rem;
+    margin-top: 0;
+    border-top: 1px solid var(--border-subtle);
+    background-color: #fafbfc;
+  }
+
+  .add-category-form {
+    padding: 1rem;
+    background-color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .add-category-grid {
+    display: grid;
+    grid-template-columns: 1fr 140px auto;
+    gap: 0.65rem;
+    align-items: center;
+  }
+
+  .category-type-group {
+    grid-column: 1 / -1;
+  }
+
+  .add-category-submit {
+    height: 40px;
+    padding: 0 1.15rem;
+  }
+
+  .category-alert {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .category-alert-error {
+    background-color: var(--color-expense-bg);
+    border: 1px solid #fecaca;
+    color: var(--color-expense-dark);
+  }
+
+  .category-alert-success {
+    background-color: var(--color-income-bg);
+    border: 1px solid #a7f3d0;
+    color: var(--color-income-dark);
+  }
+
+  .category-list-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .category-list-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .category-section-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .category-empty {
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    padding: 0.5rem 0;
+  }
+
+  .category-manage-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .category-manage-item {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-card);
+    padding: 0.5rem 0.75rem;
+  }
+
+  .category-view-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .category-item-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .category-item-emoji {
+    font-size: 1.05rem;
+  }
+
+  .category-item-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .category-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .category-edit-row .cat-edit-name {
+    flex: 1;
+    min-width: 140px;
+    height: 36px;
+  }
+
+  .category-edit-row .cat-edit-icon {
+    width: 135px;
+    height: 36px;
+  }
+
+  .cat-edit-actions {
+    display: inline-flex;
+    gap: 0.4rem;
+  }
+
+  .cat-save-cancel-btn,
+  .cat-save-btn {
+    height: 36px;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  /* Reusable Confirmation Modal */
+  .confirm-modal {
+    width: min(92vw, 420px);
+  }
+
+  .confirm-modal-body {
+    padding: 1.25rem 1.5rem 0.5rem 1.5rem;
+  }
+
+  .confirm-message {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .confirm-modal-footer {
+    padding: 1rem 1.5rem 1.25rem 1.5rem;
+    margin-top: 0;
+  }
+
+  .danger-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.65rem 1.25rem;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: var(--color-expense);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(239, 68, 68, 0.2);
+    transition: background-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .danger-button:hover:not(:disabled) {
+    background-color: var(--color-expense-dark);
+    transform: translateY(-1px);
+  }
+
+  .danger-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+
   .text-right {
     text-align: right;
   }
@@ -2305,6 +3108,10 @@ const todayDateString = new Date().toISOString().split('T')[0];
     .donut-layout {
       grid-template-columns: 1fr;
       gap: 1.5rem;
+    }
+
+    .add-category-grid {
+      grid-template-columns: 1fr;
     }
   }
 </style>
