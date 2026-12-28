@@ -178,14 +178,24 @@ function formatDate(dateValue) {
   });
 }
 
+// Helper to format Date values into YYYY-MM-DD for <input type="date">
+function formatDateInput(dateValue) {
+  if (!dateValue) return '';
+  if (typeof dateValue === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateValue)) {
+    return dateValue.slice(0, 10);
+  }
+  const d = new Date(dateValue);
+  if (isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
 const todayDateString = new Date().toISOString().split('T')[0];
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
     <title>Budget Lover | Personal Finance Dashboard</title>
@@ -597,20 +607,39 @@ const todayDateString = new Date().toISOString().split('T')[0];
                           {isIncome ? '+' : '-'}{formatCurrency(tx.amount_cents)}
                         </td>
                         <td class="action-cell text-center">
-                          <button
-                            type="button"
-                            class="delete-btn"
-                            data-id={tx.id}
-                            title="Delete transaction"
-                            aria-label={`Delete transaction: ${tx.note || tx.category_name || tx.id}`}
-                          >
-                            <svg class="trash-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                              <polyline points="3 6 5 6 21 6"></polyline>
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                              <line x1="10" y1="11" x2="10" y2="17"></line>
-                              <line x1="14" y1="11" x2="14" y2="17"></line>
-                            </svg>
-                          </button>
+                          <div class="action-buttons">
+                            <button
+                              type="button"
+                              class="edit-btn"
+                              data-id={tx.id}
+                              data-amount={(Number(tx.amount_cents) / 100).toFixed(2)}
+                              data-type={tx.type}
+                              data-category-id={tx.category_id || ''}
+                              data-date={formatDateInput(tx.transaction_date)}
+                              data-note={tx.note || ''}
+                              title="Edit transaction"
+                              aria-label={`Edit transaction: ${tx.note || tx.category_name || tx.id}`}
+                            >
+                              <svg class="pencil-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"></path>
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              class="delete-btn"
+                              data-id={tx.id}
+                              title="Delete transaction"
+                              aria-label={`Delete transaction: ${tx.note || tx.category_name || tx.id}`}
+                            >
+                              <svg class="trash-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                <line x1="10" y1="11" x2="10" y2="17"></line>
+                                <line x1="14" y1="11" x2="14" y2="17"></line>
+                              </svg>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -622,6 +651,126 @@ const todayDateString = new Date().toISOString().split('T')[0];
         </section>
       </main>
     </div>
+
+    <!-- Edit Transaction Modal -->
+    <dialog id="edit-transaction-dialog" class="edit-modal" aria-labelledby="edit-modal-title">
+      <div class="edit-modal-header">
+        <div class="form-title-wrapper">
+          <span class="form-icon" aria-hidden="true">✏️</span>
+          <div>
+            <h2 id="edit-modal-title" class="form-title">Edit Transaction</h2>
+            <p class="form-subtitle">Update transaction details</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="edit-modal-close"
+          class="edit-modal-close"
+          aria-label="Close edit modal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form
+        id="edit-transaction-form"
+        class="edit-modal-form"
+        data-categories={JSON.stringify(categories)}
+        novalidate
+      >
+        <input type="hidden" id="edit-id" name="id" />
+
+        <div class="edit-form-grid">
+          <div class="form-group edit-form-full">
+            <label class="form-label">Type</label>
+            <div class="type-toggle-group">
+              <label class="type-toggle-label">
+                <input
+                  type="radio"
+                  name="edit-type"
+                  value="EXPENSE"
+                  class="type-radio sr-only"
+                />
+                <span class="type-toggle-button expense-btn">
+                  <span class="type-arrow">↓</span> Expense
+                </span>
+              </label>
+              <label class="type-toggle-label">
+                <input
+                  type="radio"
+                  name="edit-type"
+                  value="INCOME"
+                  class="type-radio sr-only"
+                />
+                <span class="type-toggle-button income-btn">
+                  <span class="type-arrow">↑</span> Income
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-amount" class="form-label">Amount (₱)</label>
+            <div class="input-prefix-wrapper">
+              <span class="currency-prefix">₱</span>
+              <input
+                type="number"
+                id="edit-amount"
+                name="amount"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                required
+                class="form-input amount-input"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-date" class="form-label">Date</label>
+            <input
+              type="date"
+              id="edit-date"
+              name="transaction_date"
+              required
+              class="form-input"
+            />
+          </div>
+
+          <div class="form-group edit-form-full">
+            <label for="edit-category" class="form-label">Category</label>
+            <div class="select-wrapper">
+              <select id="edit-category" name="category_id" required class="form-select">
+                <option value="" disabled>Select category</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group edit-form-full">
+            <label for="edit-note" class="form-label">Note (Optional)</label>
+            <input
+              type="text"
+              id="edit-note"
+              name="note"
+              placeholder="e.g. Grocery restock, Weekly dinner"
+              maxlength="255"
+              class="form-input"
+            />
+          </div>
+        </div>
+
+        <div id="edit-form-error" class="form-error-alert" style="display: none;" role="alert"></div>
+
+        <div class="edit-modal-footer">
+          <button type="button" id="edit-cancel-btn" class="cancel-button">
+            Cancel
+          </button>
+          <button type="submit" id="edit-save-btn" class="submit-button">
+            <span class="submit-button-text">Save Changes</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <script>
       function initTransactionForm() {
@@ -809,8 +958,188 @@ const todayDateString = new Date().toISOString().split('T')[0];
         });
       }
 
+      function initEditHandlers() {
+        const dialog = document.getElementById('edit-transaction-dialog');
+        const form = document.getElementById('edit-transaction-form');
+        if (!dialog || !form) return;
+
+        const categories = JSON.parse(form.getAttribute('data-categories') || '[]');
+        const idInput = document.getElementById('edit-id');
+        const amountInput = document.getElementById('edit-amount');
+        const dateInput = document.getElementById('edit-date');
+        const categorySelect = document.getElementById('edit-category');
+        const noteInput = document.getElementById('edit-note');
+        const typeRadios = form.querySelectorAll('input[name="edit-type"]');
+        const errorBox = document.getElementById('edit-form-error');
+        const saveBtn = document.getElementById('edit-save-btn');
+        const saveBtnText = saveBtn?.querySelector('.submit-button-text');
+        const cancelBtn = document.getElementById('edit-cancel-btn');
+        const closeBtn = document.getElementById('edit-modal-close');
+
+        const iconMap = {
+          cash: '💵',
+          briefcase: '💼',
+          'shopping-cart': '🛒',
+          utensils: '🍽️',
+          bus: '🚌',
+          bolt: '⚡',
+          film: '🎬',
+          bag: '🛍️',
+          heart: '❤️',
+          tag: '🏷️',
+          gift: '🎁',
+          'trending-up': '📈',
+          'rotate-ccw': '↩️',
+          'plus-circle': '➕',
+          wallet: '💰',
+        };
+
+        function getSelectedType() {
+          const checked = form.querySelector('input[name="edit-type"]:checked');
+          return checked ? checked.value : 'EXPENSE';
+        }
+
+        function setSelectedType(type) {
+          typeRadios.forEach((radio) => {
+            radio.checked = radio.value === type;
+          });
+        }
+
+        function populateCategories(preferredId = '') {
+          const selectedType = getSelectedType();
+          const currentSelected = preferredId || categorySelect.value;
+          categorySelect.innerHTML = '<option value="" disabled>Select category</option>';
+
+          const filtered = categories.filter((c) => c.type === selectedType);
+          let matched = false;
+          filtered.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat.id;
+            opt.textContent = `${iconMap[cat.icon] || '🏷️'} ${cat.name}`;
+            if (cat.id === currentSelected) {
+              opt.selected = true;
+              matched = true;
+            }
+            categorySelect.appendChild(opt);
+          });
+
+          if (!matched && filtered.length > 0) {
+            categorySelect.selectedIndex = 1;
+          }
+        }
+
+        function clearError() {
+          if (!errorBox) return;
+          errorBox.style.display = 'none';
+          errorBox.textContent = '';
+        }
+
+        function showError(msg) {
+          if (!errorBox) return;
+          errorBox.textContent = msg;
+          errorBox.style.display = 'block';
+        }
+
+        function closeModal() {
+          if (dialog.open) dialog.close();
+          clearError();
+        }
+
+        typeRadios.forEach((radio) => {
+          radio.addEventListener('change', () => populateCategories());
+        });
+
+        cancelBtn?.addEventListener('click', closeModal);
+        closeBtn?.addEventListener('click', closeModal);
+        dialog.addEventListener('click', (e) => {
+          if (e.target === dialog) closeModal();
+        });
+
+        document.querySelectorAll('.edit-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            clearError();
+            if (saveBtn) saveBtn.disabled = false;
+            if (saveBtnText) saveBtnText.textContent = 'Save Changes';
+
+            idInput.value = btn.getAttribute('data-id') || '';
+            amountInput.value = btn.getAttribute('data-amount') || '';
+            dateInput.value = btn.getAttribute('data-date') || '';
+            noteInput.value = btn.getAttribute('data-note') || '';
+
+            const txType = btn.getAttribute('data-type') === 'INCOME' ? 'INCOME' : 'EXPENSE';
+            setSelectedType(txType);
+            populateCategories(btn.getAttribute('data-category-id') || '');
+
+            dialog.showModal();
+          });
+        });
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          clearError();
+
+          const id = idInput.value.trim();
+          const type = getSelectedType();
+          const amountValue = amountInput.value.trim();
+          const categoryIdValue = categorySelect.value;
+          const dateValue = dateInput.value;
+          const noteValue = noteInput.value.trim();
+
+          const parsedAmount = parseFloat(amountValue);
+          if (!amountValue || isNaN(parsedAmount) || parsedAmount <= 0) {
+            showError('Please enter a valid amount greater than ₱0.00.');
+            amountInput.focus();
+            return;
+          }
+
+          if (!categoryIdValue) {
+            showError('Please select a valid category.');
+            categorySelect.focus();
+            return;
+          }
+
+          if (!dateValue) {
+            showError('Please select a transaction date.');
+            dateInput.focus();
+            return;
+          }
+
+          if (saveBtn) saveBtn.disabled = true;
+          if (saveBtnText) saveBtnText.textContent = 'Saving...';
+
+          try {
+            const response = await fetch(`/api/transactions/${id}`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                amount: parsedAmount,
+                type,
+                category_id: categoryIdValue,
+                transaction_date: dateValue,
+                note: noteValue,
+              }),
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok || !data.success) {
+              throw new Error(data.error || 'Failed to update transaction.');
+            }
+
+            window.location.reload();
+          } catch (err) {
+            showError(err.message || 'An unexpected error occurred. Please try again.');
+            if (saveBtn) saveBtn.disabled = false;
+            if (saveBtnText) saveBtnText.textContent = 'Save Changes';
+          }
+        });
+      }
+
       function initDashboard() {
         initTransactionForm();
+        initEditHandlers();
         initDeleteHandlers();
       }
 
@@ -1722,15 +2051,22 @@ const todayDateString = new Date().toISOString().split('T')[0];
 
   .th-action,
   .action-cell {
-    width: 48px;
+    width: 88px;
     padding-left: 0.5rem;
     padding-right: 1.25rem;
+  }
+
+  .action-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .text-center {
     text-align: center;
   }
 
+  .edit-btn,
   .delete-btn {
     display: inline-flex;
     align-items: center;
@@ -1746,6 +2082,18 @@ const todayDateString = new Date().toISOString().split('T')[0];
     transition: all 0.15s ease;
   }
 
+  .edit-btn:hover:not(:disabled) {
+    background-color: var(--color-balance-bg);
+    border-color: #c7d2fe;
+    color: var(--color-balance);
+    transform: scale(1.05);
+  }
+
+  .edit-btn:active:not(:disabled),
+  .delete-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
   .delete-btn:hover:not(:disabled) {
     background-color: var(--color-expense-bg);
     border-color: #fecaca;
@@ -1753,18 +2101,104 @@ const todayDateString = new Date().toISOString().split('T')[0];
     transform: scale(1.05);
   }
 
-  .delete-btn:active:not(:disabled) {
-    transform: scale(0.95);
-  }
-
+  .edit-btn:disabled,
   .delete-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
+  .pencil-icon,
   .trash-icon {
     display: block;
     pointer-events: none;
+  }
+
+  /* Edit Transaction Modal */
+  .edit-modal {
+    width: min(92vw, 480px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .edit-modal::backdrop {
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+  }
+
+  .edit-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .edit-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .edit-modal-close:hover {
+    background-color: #f1f5f9;
+    color: var(--text-primary);
+  }
+
+  .edit-modal-form {
+    padding: 1.5rem;
+  }
+
+  .edit-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .edit-form-full {
+    grid-column: 1 / -1;
+  }
+
+  .edit-modal-footer {
+    margin-top: 1.25rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+
+  .cancel-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.65rem 1.15rem;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background-color: #ffffff;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .cancel-button:hover {
+    background-color: #f8fafc;
+    color: var(--text-primary);
   }
 
   .text-right {
